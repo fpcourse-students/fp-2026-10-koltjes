@@ -39,7 +39,9 @@ hasAuth = Set.member
 type UserDb = Map UserId User
 
 bossBoss :: Auth -> UserDb -> UserId -> Maybe User
-bossBoss = todo "bossBoss"
+bossBoss a db id = if hasAuth id a 
+  then Map.lookup id db >>= \u -> userBoss u >>= \bid -> Map.lookup bid db >>= \b -> userBoss b >>= \bbid -> Map.lookup bbid db
+  else Nothing
 
 
 -- 1.2. Монада Point.
@@ -60,11 +62,27 @@ bossBoss = todo "bossBoss"
 data Point a = Point a a
   deriving (Show, Eq)
 
-todoImpl ''Functor ''Point
+instance Functor Point where
+  fmap :: (a -> b) -> Point a -> Point b
+  fmap f (Point x y) = Point (f x) (f y)
 
-todoImpl ''Applicative ''Point
+instance Applicative Point where
+  pure :: a -> Point a
+  pure x = Point x x
 
-todoImpl ''Monad ''Point
+  liftA2 :: (a -> b -> c) -> Point a -> Point b -> Point c
+  liftA2 f (Point x1 y1) (Point x2 y2) = Point (f x1 x2) (f y1 y2)
+
+helper' :: Point a -> a
+helper' (Point x _) = x
+
+helper'' :: Point a -> a
+helper'' (Point _ y) = y
+
+instance Monad Point where
+  (>>=) :: Point a -> (a -> Point b) -> Point b
+  Point x y >>= f = Point (helper' (f x)) (helper'' (f y))
+
 
 
 -- 1.3. Выразите (>>=) через join и (<$>), а join — через (>>=).
@@ -74,13 +92,13 @@ todoImpl ''Monad ''Point
 -- Но двойное буррито — это буррито.
 
 bind :: Monad m => m a -> (a -> m b) -> m b
-bind = todo "bind"
+bind a k = join' (k <$> a)
 
 -- Обратно: возьмём двойное буррито Z. Его начинка — уже обычное буррито Z.
 -- Как доготовить такую начинку до обычного буррито Z?
 
 join' :: Monad m => m (m a) -> m a
-join' = todo "join'"
+join' a = a >>= id 
 
 
 -- 1.4. Используя монаду списка, напишите функцию, которая каждое чётное число
@@ -88,4 +106,4 @@ join' = todo "join'"
 -- dubEven [3, 0, -2, 5] == [3, 0, 0, -2, -2, 5]
 
 dubEven :: [Int] -> [Int]
-dubEven = todo "dubEven"
+dubEven xs = xs >>= \x -> if x `mod` 2 == 0 then [x, x] else [x]
